@@ -5,8 +5,8 @@
 <title>мишка для дашули ♡</title>
 <style>
 body{margin:0;background:black;color:#f4c8d3;text-align:center;font:13px system-ui,sans-serif}
-main{min-height:100svh;display:grid;place-content:center;justify-items:center}
-.slot{width:min(92vw,31rem,77svh);aspect-ratio:440/454;display:block}
+main{min-height:100vh;min-height:100svh;display:grid;place-content:center;justify-items:center}
+.slot{width:92vw;max-width:31rem;width:min(92vw,31rem,77svh);aspect-ratio:440/454;display:block}
 section{margin-top:-.85rem}
 p{margin:0;color:#cab6be;letter-spacing:.09em;line-height:1.65}
 h1{font:italic 400 clamp(3.6rem,10vw,6.3rem)/1.06 Georgia,serif;margin:.05em 0 .18em;letter-spacing:-.055em;text-shadow:0 0 26px #d5658633}
@@ -41,9 +41,17 @@ footer:before,footer:after{background:currentColor;opacity:.35}
 h1{color:var(--title)}
 @media(prefers-reduced-motion:no-preference){h1,button,footer{transition:color 1s}}
 @media(max-width:365px){footer{letter-spacing:.06em;gap:.5em}}
+
+.slot img{filter:drop-shadow(0 0 6px rgba(255,170,180,.36));display:block;width:100%;height:auto;animation:reveal 1s both}
+@keyframes reveal{from{opacity:0}to{opacity:1}}
+.slot.playing img{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+ .slot img{animation:reveal 1s both,floatBear 5s ease-in-out infinite}
+ @keyframes floatBear{50%{transform:translateY(-4px)}}
+}
 </style>
 <main>
-<div class="slot" aria-hidden="true"></div>
+<div class="slot" aria-hidden="true"><img src="bear0.png" width="880" height="908" alt=""></div>
 <canvas width="880" height="908" role="img"></canvas>
 <section aria-live="polite"><p></p>
 <h1>дашуля</h1><footer>с любовью <span>♡</span></footer></section>
@@ -53,6 +61,7 @@ h1{color:var(--title)}
 </nav>
 </main>
 <script>
+;(function(){
 const bears=[
  ['если скучаешь, прижми меня к себе','Розовый мишка с нимбом и сердцем',['#ffe1df','#fd9eb7','#ad4269']],
  ['я оставил тебе звёздочку под подушкой','Сонный мишка в колпачке со звездой',['#fffaff','#c6bcff','#785ba9']],
@@ -197,7 +206,7 @@ for(let y=0;y<440;y+=5){
  const color='rgb('+r+','+b+','+c+')'
  const n=particles.length,sx=n%128*16,sy=Math.floor(n/128)*20
  ink.fillStyle=color;ink.fillText(char,sx+8,sy+10)
- art.drawImage(atlas,sx,sy,16,20,x-4,y-5,8,10)
+ art.fillStyle=color;art.fillText(char,x,y)
  particles.push({x,y,sx,sy,rx:random()*1.24-.12,ry:random()*1.24-.12,
   a:random(),b:random(),delay:.075*random()+.06*(1-y/440)})
  }
@@ -221,13 +230,28 @@ const dots=bears.map(([text,label],i)=>{
  return button
 })
 Array.from(nav.children).forEach((b,i)=>b.style.setProperty('--order',i))
+const preview=slot.querySelector('img')
+let watchdog
+function fallback(){
+ cancelAnimationFrame(raf)
+ progress=1
+ slot.classList.remove('playing')
+ footer.style.opacity=message.style.opacity=1
+ message.style.filter='none'
+ canvas.style.visibility='hidden'
+}
+window.addEventListener('error',fallback)
 function show(i){
+ preview.src='bear'+i+'.png'
  current=i
  drawBear(i)
  canvas.setAttribute('aria-label',bears[i][1])
  message.textContent=bears[i][0]
  const [note,color,title,glyph]=themes[i]
- footer.replaceChildren(note,Object.assign(document.createElement('span'),{textContent:glyph}))
+ footer.textContent=note+' '
+ const mark=document.createElement('span')
+ mark.textContent=glyph
+ footer.appendChild(mark)
  document.body.style.setProperty('--accent',color)
  document.body.style.setProperty('--title',title)
  dots.forEach((dot,n)=>dot.setAttribute('aria-current',n===i))
@@ -248,7 +272,7 @@ function atmosphere(w,h,time,alpha,box){
   const [u,v,size]=motes[i],f=(time*size*.003+v)%1
   const x=w*u+Math.sin(f*7+i)*27,y=h*(current===2?f:1-f)
   const near=Math.abs(x-cx)<box.width*.4&&y>box.top+box.height*.2
-  ctx.globalAlpha=alpha*Math.sin(f*Math.PI)*(near?.12:.58)*(.74+.26*Math.sin(time*2+i))
+  ctx.globalAlpha=alpha*Math.sin(f*Math.PI)*(near ? .12 : .58)*(.74+.26*Math.sin(time*2+i))
   ctx.save();ctx.translate(x,y)
   ctx.rotate(current===2?f*8+i:.25*Math.sin(time+i))
   if(current===2){
@@ -341,11 +365,11 @@ function frame(now){
  message.style.transform='translateY('+((1-caption)*10)+'px)'
  message.style.filter='blur('+((1-caption)*5)+'px)'
  const box=slot.getBoundingClientRect(),screen=canvas.getBoundingClientRect()
- const ratio=Math.min(devicePixelRatio||1,2)
+ const ratio=Math.min(window.devicePixelRatio||1,2,Math.sqrt(2400000/Math.max(1,screen.width*screen.height)))
  const w=Math.round(screen.width*ratio),h=Math.round(screen.height*ratio)
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  const scale=box.width/440,left=box.left-screen.left,top=box.top-screen.top
- ctx.resetTransform()
+ ctx.setTransform(1,0,0,1,0,0)
  ctx.clearRect(0,0,w,h)
  ctx.save()
  const age=still?0:now-start
@@ -353,14 +377,13 @@ function frame(now){
  atmosphere(screen.width,screen.height,age/1000,opacity,box)
  ctx.setTransform(scale*ratio,0,0,scale*ratio,left*ratio,top*ratio)
  ctx.translate(0,3*Math.sin(age/1100))
- ctx.globalAlpha=.58*ease((progress-.6)/.4)
+ ctx.globalAlpha=.48*ease((progress-.6)/.4)*(1-ease((progress-.88)/.12))
  ctx.drawImage(glow.canvas,0,0,440,454)
- if(progress===1){
-  ctx.globalAlpha=1
-  ctx.drawImage(art.canvas,0,0,440,454)
- }else{
+ if(progress<1){
   const radius=Math.min(screen.width*.46/scale,box.top/scale+194,320)
-  for(const p of particles){
+  const step=screen.width<600 && progress<.72 ? 2 : 1
+  for(let k=0;k<particles.length;k+=step){
+   const p=particles[k]
    const t=Math.min(1,(progress-p.delay)/.865)
    if(t<=0)continue
    flight(p,t,(screen.width*p.rx-left)/scale,(screen.height*p.ry-top)/scale,radius)
@@ -383,6 +406,12 @@ function frame(now){
   ctx.font=p>5?'14px serif':'10px serif';ctx.fillText(p>5?'✦':'·',x,y)
  }
  ctx.restore()
+ const playing=progress<1
+ if(slot.classList.contains('playing')!==playing){
+  slot.classList.toggle('playing',playing)
+  clearTimeout(watchdog)
+  if(playing)watchdog=setTimeout(()=>{if(!document.hidden && performance.now()-last>1500)fallback()},5500)
+ }
  if(!still){
   ctx.save();ctx.scale(ratio,ratio);sparkle(now);ctx.restore()
   raf=requestAnimationFrame(frame)
@@ -392,6 +421,7 @@ function select(i){
  i=(i+bears.length)%bears.length
  if(target===i)return
  target=i
+ if(canvas.style.visibility==="hidden"){show(i);return}
  if(motion.matches){show(i);frame(performance.now());return}
 }
 nav.firstElementChild.onclick=()=>select(target-1)
@@ -422,6 +452,8 @@ function redrawStatic(){if(motion.matches)frame(performance.now())}
 window.addEventListener('resize',redrawStatic)
 window.addEventListener('scroll',redrawStatic,{passive:true})
 show(0)
+start=last=performance.now()
 frame(start)
+})()
 </script>
 </html>
